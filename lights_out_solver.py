@@ -20,16 +20,18 @@ def apply_press_global(board_state, row, col, N_val):
     toggle(row, col + 1)
 
 def run_dfa_and_track_solution_internal(initial_board_input, initial_col_0_press_pattern):
-    """Non-verbose version of the runner just to get the solution moves list."""
+    """Non-verbose runner to find solution moves."""
     board_internal = 1 - np.array(initial_board_input, dtype=int) 
     Rows, N = board_internal.shape
     presses = np.zeros_like(board_internal, dtype=int)
     
+    # 1. Apply guess for column 0
     for r in range(Rows):
         if (initial_col_0_press_pattern >> r) & 1:
             presses[r, 0] = 1
             apply_press_global(board_internal, r, 0, N)
 
+    # 2. Chase the lights
     for col in range(N - 1):
         current_state_vector = board_internal[:, col]
         for r in range(Rows):
@@ -40,6 +42,7 @@ def run_dfa_and_track_solution_internal(initial_board_input, initial_col_0_press
             if presses[r, col + 1]:
                 apply_press_global(board_internal, r, col + 1, N)
         
+    # 3. Check if solved
     if np.sum(board_internal) == 0:
         solution_moves = []
         for r in range(Rows):
@@ -50,12 +53,8 @@ def run_dfa_and_track_solution_internal(initial_board_input, initial_col_0_press
     else:
         return None
 
-
 def demonstrate_solution_step_by_step(initial_board, solution_moves):
-    """
-    Takes the initial board and the list of solution moves, and prints
-    the board state after each individual button click.
-    """
+    """Detailed walkthrough of the solution."""
     board = np.array(initial_board, dtype=int)
     _, N = board.shape
     
@@ -70,29 +69,68 @@ def demonstrate_solution_step_by_step(initial_board, solution_moves):
         
     print("\n*** Demonstration Complete *** The board is now all ON (1s).")
 
-
 def solve_3xn_and_demonstrate(initial_board):
-    """
-    Main function to find the solution and then demonstrate it step-by-step.
-    """
-    solution_moves = None
+    """Main solver function."""
     for i in range(8):
         solution_moves = run_dfa_and_track_solution_internal(initial_board, i)
         if solution_moves:
-            # Solution found, now demonstrate it
             demonstrate_solution_step_by_step(initial_board, solution_moves)
-            return solution_moves
+            return
             
     print("\n\nFAILURE: Board is unsolvable for the 'All ON' goal.")
-    return None
 
-# Example Usage:
-# The board 101, 010, 101 which IS solvable to all 1s
-board_3x3_solvable = np.array([
-   [0, 1, 0, 0, 1, 0, 0, 0, 0, 0], 
-   [0, 0, 1, 0, 0, 1, 0, 0, 0, 0],
-   [0, 0, 0, 1, 0, 0, 1, 0, 0, 0]
-])
+# ==========================================
+# New Helper Functions for String Input
+# ==========================================
 
-# Run the solver and demonstration
-solve_3xn_and_demonstrate(board_3x3_solvable)
+def string_to_board(input_str):
+    """
+    Parses a string of 0s and 1s into a 3xN NumPy array.
+    Returns the board if valid, or None if invalid.
+    """
+    # 1. Clean whitespace
+    clean_str = input_str.strip()
+    
+    # 2. Validate characters (must be only 0 or 1)
+    if not all(c in '01' for c in clean_str):
+        return None
+        
+    # 3. Validate length (must be divisible by 3 and not empty)
+    total_len = len(clean_str)
+    if total_len == 0 or total_len % 3 != 0:
+        return None
+        
+    # 4. Reshape into 3xN
+    # We assume row-major order: first N chars are row 0, next N are row 1, etc.
+    N = total_len // 3
+    flat_array = np.array([int(c) for c in clean_str])
+    board = flat_array.reshape(3, N)
+    
+    return board
+
+def run_interactive_mode():
+    """
+    Continually prompts user for a string and runs the solver 
+    until an invalid string is entered.
+    """
+    print("--- 3xN Lights Out Solver: Interactive Mode ---")
+    print("Enter a string of 0s and 1s representing the board (row by row).")
+    print("The length must be a multiple of 3 (e.g., a 3x3 board needs 9 characters).")
+    print("Enter an invalid string (or 'exit') to stop.\n")
+
+    while True:
+        user_input = input(">> Enter board string: ")
+        
+        board = string_to_board(user_input)
+        
+        if board is None:
+            print("Invalid input detected (Wrong length or non-binary characters). Exiting...")
+            break
+        
+        print(f"Input accepted. Dimensions: 3 x {board.shape[1]}")
+        solve_3xn_and_demonstrate(board)
+        print("\n" + "-"*30 + "\n")
+
+# Run the interactive loop
+if __name__ == "__main__":
+    run_interactive_mode()
